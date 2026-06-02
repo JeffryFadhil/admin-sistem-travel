@@ -12,7 +12,7 @@ export default async function BookingsPage({
 }) {
   const { status } = await searchParams;
   const supabase = await createClient();
-
+  
   let query = supabase
     .from("bookings")
     .select("*, profiles(full_name, email), destinations(name, country, cover_image_url)")
@@ -69,7 +69,7 @@ export default async function BookingsPage({
                 <th className="px-6 py-4" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
+            <tbody className="divide-y divide-white/4">
               {bookings?.map((b) => (
                 <tr key={b.id} className="table-row-hover">
                   <td className="px-6 py-4">
@@ -103,7 +103,11 @@ export default async function BookingsPage({
                   </td>
                   <td className="px-6 py-4">
                     <p className="font-display font-semibold text-white">
-                      ${b.total_price.toLocaleString()}
+                      {b.total_price.toLocaleString("id-ID", {
+                    style: "currency",
+                    currency: "IDR",
+                    maximumFractionDigits: 0,
+                  })}
                     </p>
                   </td>
                   <td className="px-6 py-4">
@@ -126,4 +130,5 @@ export default async function BookingsPage({
       </div>
     </div>
   );
+  
 }

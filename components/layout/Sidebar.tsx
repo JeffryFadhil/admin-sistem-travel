@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useUser } from "@/context/UserContext";
 import Image from "next/image";
 import {
   LayoutDashboard,
@@ -11,7 +12,6 @@ import {
   Users,
   Star,
   Tag,
-  Compass,
   LogOut,
   ChevronRight,
 } from "lucide-react";
@@ -27,12 +27,12 @@ const navItems = [
 
 interface SidebarProps {
   userEmail?: string;
-  userName?: string;
 }
 
-export default function Sidebar({ userEmail, userName }: SidebarProps) {
+export default function Sidebar({ userEmail }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { userName, avatarUrl } = useUser();
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -40,6 +40,8 @@ export default function Sidebar({ userEmail, userName }: SidebarProps) {
     router.push("/login");
     router.refresh();
   };
+
+  const isProfileActive = pathname === "/admin/profile";
 
   return (
     <aside
@@ -94,10 +96,28 @@ export default function Sidebar({ userEmail, userName }: SidebarProps) {
 
         {/* User info */}
         <div className="border-t border-white/5 pt-4 mt-4">
-          <div className="flex items-center gap-3 px-3 mb-3">
-            <div className="w-8 h-8 rounded-full bg-brand-600/30 border border-brand-500/30 flex items-center justify-center text-brand-300 font-medium text-sm shrink-0">
-              {userName?.charAt(0)?.toUpperCase() ?? "A"}
+          <Link
+            href="/admin/profile"
+            className={`flex items-center gap-3 px-3 py-2 rounded-xl mb-1 transition-all group ${
+              isProfileActive
+                ? "bg-brand-600/15 border border-brand-500/20"
+                : "hover:bg-white/5 border border-transparent"
+            }`}
+          >
+            {/* Avatar */}
+            <div className="w-8 h-8 rounded-full bg-brand-600/30 border border-brand-500/30 flex items-center justify-center text-brand-300 font-medium text-sm shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt="avatar"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                userName?.charAt(0)?.toUpperCase() ?? "A"
+              )}
             </div>
+
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-surface-100 truncate">
                 {userName ?? "Admin"}
@@ -106,7 +126,15 @@ export default function Sidebar({ userEmail, userName }: SidebarProps) {
                 {userEmail}
               </p>
             </div>
-          </div>
+            <ChevronRight
+              className={`w-3 h-3 shrink-0 transition-colors ${
+                isProfileActive
+                  ? "text-brand-400"
+                  : "text-surface-200/20 group-hover:text-surface-200/40"
+              }`}
+            />
+          </Link>
+
           <button
             onClick={handleLogout}
             className="sidebar-link w-full text-red-400/70 hover:text-red-400 hover:bg-red-500/5"

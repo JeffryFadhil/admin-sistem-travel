@@ -1,5 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
-import { MapPin, CalendarCheck, Users, DollarSign, Clock, Star } from "lucide-react";
+import {
+  MapPin,
+  CalendarCheck,
+  Users,
+  Banknote,
+  Clock,
+  Star,
+} from "lucide-react";
 import StatCard from "@/components/ui/StatCard";
 import RecentBookingsTable from "./RecentBookingsTable";
 import RevenueChart from "./RevenueChart";
@@ -7,7 +14,6 @@ import RevenueChart from "./RevenueChart";
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  // Parallel queries
   const [
     { count: totalDestinations },
     { count: totalBookings },
@@ -18,22 +24,36 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     supabase.from("destinations").select("*", { count: "exact", head: true }),
     supabase.from("bookings").select("*", { count: "exact", head: true }),
-    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("profiles").select("*", { count: "exact", head: true }).eq("role", "customer"),
-    supabase.from("bookings").select("total_price, created_at").eq("status", "confirmed"),
     supabase
       .from("bookings")
-      .select("id, created_at, status, total_price, guests, check_in, check_out, profiles(full_name, email), destinations(name, country)")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "pending"),
+    supabase
+      .from("profiles")
+      .select("*", { count: "exact", head: true })
+      .eq("role", "customer"),
+    supabase
+      .from("bookings")
+      .select("total_price, created_at")
+      .eq("status", "completed"), // ✅ Hanya hitung status completed
+    supabase
+      .from("bookings")
+      .select(
+        "id, created_at, status, total_price, guests, check_in, check_out, profiles(full_name, email), destinations(name, country)",
+      )
       .order("created_at", { ascending: false })
       .limit(8),
   ]);
 
-  const totalRevenue = revenueData?.reduce((sum, b) => sum + (b.total_price ?? 0), 0) ?? 0;
+  const totalRevenue =
+    revenueData?.reduce((sum, b) => sum + (b.total_price ?? 0), 0) ?? 0;
 
   return (
     <div className="p-8">
       <div className="mb-8">
-        <h1 className="font-display text-2xl font-bold text-white tracking-tight">Dashboard</h1>
+        <h1 className="font-display text-2xl font-bold text-white tracking-tight">
+          Dashboard
+        </h1>
         <p className="text-surface-200/50 text-sm mt-1">
           Selamat datang kembali! Berikut ringkasan aktivitas Lumina Travel.
         </p>
@@ -67,16 +87,11 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Total Revenue"
-          value={`$${(totalRevenue / 1000).toFixed(1)}k`}
-          icon={DollarSign}
+          value={`Rp ${(totalRevenue / 1000000).toFixed(1)}jt`}
+          icon={Banknote} // ✅ Icon lebih relevan
           accent="green"
         />
-        <StatCard
-          label="Avg Rating"
-          value="4.8"
-          icon={Star}
-          accent="amber"
-        />
+        <StatCard label="Avg Rating" value="4.8" icon={Star} accent="amber" />
       </div>
 
       {/* Charts + Recent */}

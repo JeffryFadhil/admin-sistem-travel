@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import PageHeader from "@/components/ui/PageHeader";
 import DeleteReviewButton from "./DeleteReviewButton";
 import { Star } from "lucide-react";
@@ -9,7 +9,11 @@ function StarRating({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`w-3.5 h-3.5 ${i <= rating ? "text-amber-400 fill-amber-400" : "text-surface-200/20"}`}
+          className={`w-3.5 h-3.5 ${
+            i <= rating
+              ? "text-amber-400 fill-amber-400"
+              : "text-surface-200/20"
+          }`}
         />
       ))}
     </div>
@@ -17,12 +21,15 @@ function StarRating({ rating }: { rating: number }) {
 }
 
 export default async function ReviewsPage() {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
-  const { data: reviews } = await supabase
+  const { data: reviews, error } = await supabase
     .from("reviews")
     .select("*, profiles(full_name, email), destinations(name, country)")
     .order("created_at", { ascending: false });
+
+  console.log("REVIEWS:", reviews);
+  console.log("ERROR:", error);
 
   const avgRating =
     reviews && reviews.length > 0
@@ -38,12 +45,17 @@ export default async function ReviewsPage() {
 
       <div className="space-y-4">
         {reviews?.map((r) => (
-          <div key={r.id} className="card border-white/5 hover:border-white/8 transition-all">
+          <div
+            key={r.id}
+            className="card border-white/5 hover:border-white/8 transition-all"
+          >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-4 flex-1 min-w-0">
                 {/* Avatar */}
                 <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center font-medium text-sm shrink-0">
-                  {(r.profiles?.full_name ?? r.profiles?.email ?? "?").charAt(0).toUpperCase()}
+                  {(r.profiles?.full_name ?? r.profiles?.email ?? "?")
+                    .charAt(0)
+                    .toUpperCase()}
                 </div>
 
                 <div className="flex-1 min-w-0">

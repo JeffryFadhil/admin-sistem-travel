@@ -44,7 +44,11 @@ export default function RecentBookingsTable({ bookings }: { bookings: BookingRow
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-medium text-white">
-                  ${b.total_price.toLocaleString()}
+                  {b.total_price.toLocaleString("id-ID", {
+                    style: "currency",
+                    currency: "IDR",
+                    maximumFractionDigits: 0,
+                  })}
                 </p>
                 <StatusBadge status={b.status} />
               </div>

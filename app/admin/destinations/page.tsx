@@ -27,7 +27,10 @@ export default async function DestinationsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
         {destinations?.map((dest) => (
-          <div key={dest.id} className="card border-white/5 hover:border-white/10 transition-all group overflow-hidden p-0">
+          <div
+            key={dest.id}
+            className="card border-white/5 hover:border-white/10 transition-all group overflow-hidden p-0"
+          >
             {/* Cover image */}
             <div className="relative h-44 overflow-hidden">
               {dest.cover_image_url ? (
@@ -51,7 +54,9 @@ export default async function DestinationsPage() {
               {/* Rating */}
               <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/50 backdrop-blur-sm rounded-lg px-2 py-1">
                 <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                <span className="text-white text-xs font-medium">{dest.rating}</span>
+                <span className="text-white text-xs font-medium">
+                  {dest.rating}
+                </span>
               </div>
             </div>
 
@@ -62,7 +67,8 @@ export default async function DestinationsPage() {
                 </h3>
               </div>
               <p className="text-xs text-surface-200/50 mb-3">
-                {dest.city ? `${dest.city}, ` : ""}{dest.country}
+                {dest.city ? `${dest.city}, ` : ""}
+                {dest.country}
               </p>
 
               {/* Amenities */}
@@ -87,8 +93,15 @@ export default async function DestinationsPage() {
 
               <div className="flex items-center justify-between">
                 <p className="font-display font-bold text-white">
-                  ${dest.price_per_night.toLocaleString()}
-                  <span className="text-xs font-body font-normal text-surface-200/40"> /night</span>
+                  {dest.price_per_night.toLocaleString("id-ID", {
+                    style: "currency",
+                    currency: "IDR",
+                    maximumFractionDigits: 0,
+                  })}
+                  <span className="text-xs font-body font-normal text-surface-200/40">
+                    {" "}
+                    /malam
+                  </span>
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -109,7 +122,10 @@ export default async function DestinationsPage() {
       {destinations?.length === 0 && (
         <div className="card text-center py-16 border-dashed border-white/10">
           <p className="text-surface-200/30 text-sm">Belum ada destinasi.</p>
-          <Link href="/admin/destinations/new" className="btn-primary mt-4 inline-flex">
+          <Link
+            href="/admin/destinations/new"
+            className="btn-primary mt-4 inline-flex"
+          >
             <Plus className="w-4 h-4" />
             Tambah Destinasi Pertama
           </Link>

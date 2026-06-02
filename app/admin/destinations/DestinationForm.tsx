@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Destination, Category } from "@/types";
-import { Save, ArrowLeft } from "lucide-react";
+import { Save, ArrowLeft, UploadCloud, X, ImageIcon } from "lucide-react";
 import Link from "next/link";
 
 interface Props {
@@ -17,6 +17,14 @@ export default function DestinationForm({ destination, categories }: Props) {
   const isEditing = !!destination;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Image upload state
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(
+    destination?.cover_image_url ?? null
+  );
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
     name: destination?.name ?? "",
@@ -43,10 +51,85 @@ export default function DestinationForm({ destination, categories }: Props) {
     }));
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      setError("File harus berupa gambar (JPG, PNG, WebP, dll).");
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Ukuran gambar maksimal 5MB.");
+      return;
+    }
+
+    setError(null);
+    setImageFile(file);
+
+    // Show local preview immediately
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    setForm((prev) => ({ ...prev, cover_image_url: "" }));
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /**
+   * Upload image to Supabase Storage and return the public URL.
+   * Bucket name: "destination-images" — pastikan sudah dibuat di Supabase
+   * dengan policy public read.
+   */
+  const uploadImage = async (file: File): Promise<string> => {
+    setUploadingImage(true);
+    const supabase = createClient();
+
+    const ext = file.name.split(".").pop();
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const filePath = `covers/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("destination-images")
+      .upload(filePath, file, { upsert: false });
+
+    if (uploadError) {
+      setUploadingImage(false);
+      throw new Error(`Upload gagal: ${uploadError.message}`);
+    }
+
+    const { data } = supabase.storage
+      .from("destination-images")
+      .getPublicUrl(filePath);
+
+    setUploadingImage(false);
+    return data.publicUrl;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+
+    let coverImageUrl = form.cover_image_url;
+
+    // If a new file was chosen, upload it first
+    if (imageFile) {
+      try {
+        coverImageUrl = await uploadImage(imageFile);
+      } catch (uploadErr: unknown) {
+        setError(uploadErr instanceof Error ? uploadErr.message : "Upload gagal.");
+        setLoading(false);
+        return;
+      }
+    }
 
     const supabase = createClient();
     const payload = {
@@ -55,7 +138,7 @@ export default function DestinationForm({ destination, categories }: Props) {
       city: form.city || null,
       description: form.description || null,
       price_per_night: parseFloat(form.price_per_night),
-      cover_image_url: form.cover_image_url || null,
+      cover_image_url: coverImageUrl || null,
       beds: parseInt(form.beds),
       baths: parseInt(form.baths),
       has_pool: form.has_pool,
@@ -81,7 +164,7 @@ export default function DestinationForm({ destination, categories }: Props) {
   return (
     <div className="p-8 max-w-3xl">
       <div className="flex items-center gap-4 mb-8">
-        <Link href="/admin/destinations" className="btn-secondary !py-2 !px-3">
+        <Link href="/admin/destinations" className="btn-secondary py-2! px-3!">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div>
@@ -101,6 +184,7 @@ export default function DestinationForm({ destination, categories }: Props) {
           </div>
         )}
 
+        {/* Informasi Dasar */}
         <div className="card space-y-5">
           <p className="text-xs font-medium text-surface-200/40 uppercase tracking-wider border-b border-white/5 pb-3">
             Informasi Dasar
@@ -139,6 +223,7 @@ export default function DestinationForm({ destination, categories }: Props) {
           </div>
         </div>
 
+        {/* Fasilitas */}
         <div className="card space-y-5">
           <p className="text-xs font-medium text-surface-200/40 uppercase tracking-wider border-b border-white/5 pb-3">
             Fasilitas
@@ -177,28 +262,97 @@ export default function DestinationForm({ destination, categories }: Props) {
           </div>
         </div>
 
+        {/* Media — Upload */}
         <div className="card space-y-4">
           <p className="text-xs font-medium text-surface-200/40 uppercase tracking-wider border-b border-white/5 pb-3">
             Media
           </p>
-          <div>
-            <label className="label">Cover Image URL</label>
-            <input name="cover_image_url" className="input font-mono text-xs" value={form.cover_image_url} onChange={handleChange} placeholder="https://images.unsplash.com/..." />
-          </div>
-          {form.cover_image_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.cover_image_url} alt="Preview" className="w-full h-48 object-cover rounded-xl border border-white/10" />
+
+          <label className="label">Cover Image</label>
+
+          {/* Hidden file input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            className="sr-only"
+            id="cover-image-input"
+          />
+
+          {imagePreview ? (
+            /* Preview with remove button */
+            <div className="relative w-full h-48 rounded-xl overflow-hidden border border-white/10 group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imagePreview}
+                alt="Preview"
+                className="w-full h-full object-cover"
+              />
+              {/* Overlay on hover */}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                <label
+                  htmlFor="cover-image-input"
+                  className="btn-secondary text-xs py-1.5 px-3 cursor-pointer"
+                >
+                  Ganti Gambar
+                </label>
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  className="btn-danger text-xs py-1.5 px-3"
+                >
+                  <X className="w-3 h-3" />
+                  Hapus
+                </button>
+              </div>
+              {/* File name badge */}
+              {imageFile && (
+                <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-sm rounded-lg px-2 py-1 flex items-center gap-1.5">
+                  <ImageIcon className="w-3 h-3 text-white/60" />
+                  <span className="text-white/80 text-[10px] font-mono truncate max-w-50">
+                    {imageFile.name}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Upload dropzone */
+            <label
+              htmlFor="cover-image-input"
+              className="flex flex-col items-center justify-center w-full h-48 rounded-xl border-2 border-dashed border-white/10 hover:border-brand-500/50 hover:bg-brand-600/5 transition-all cursor-pointer group"
+            >
+              <div className="flex flex-col items-center gap-3 text-center px-4">
+                <div className="w-10 h-10 rounded-full bg-surface-800 flex items-center justify-center group-hover:bg-brand-600/20 transition-colors">
+                  <UploadCloud className="w-5 h-5 text-surface-200/40 group-hover:text-brand-400 transition-colors" />
+                </div>
+                <div>
+                  <p className="text-sm text-surface-200/60 group-hover:text-surface-200/80 transition-colors">
+                    Klik untuk upload gambar
+                  </p>
+                  <p className="text-xs text-surface-200/30 mt-0.5">
+                    JPG, PNG, WebP — maks. 5MB
+                  </p>
+                </div>
+              </div>
+            </label>
           )}
         </div>
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={loading} className="btn-primary">
-            {loading ? (
+          <button type="submit" disabled={loading || uploadingImage} className="btn-primary">
+            {loading || uploadingImage ? (
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <Save className="w-4 h-4" />
             )}
-            {isEditing ? "Simpan Perubahan" : "Tambah Destinasi"}
+            {uploadingImage
+              ? "Mengupload gambar..."
+              : loading
+              ? "Menyimpan..."
+              : isEditing
+              ? "Simpan Perubahan"
+              : "Tambah Destinasi"}
           </button>
           <Link href="/admin/destinations" className="btn-secondary">
             Batal

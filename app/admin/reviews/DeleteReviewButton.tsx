@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { Trash2 } from "lucide-react";
 
 export default function DeleteReviewButton({ id }: { id: string }) {
@@ -12,8 +11,9 @@ export default function DeleteReviewButton({ id }: { id: string }) {
   const handleDelete = async () => {
     if (!confirm("Hapus ulasan ini?")) return;
     setLoading(true);
-    const supabase = createClient();
-    await supabase.from("reviews").delete().eq("id", id);
+
+    await fetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
+
     router.refresh();
     setLoading(false);
   };
@@ -22,7 +22,7 @@ export default function DeleteReviewButton({ id }: { id: string }) {
     <button
       onClick={handleDelete}
       disabled={loading}
-      className="btn-danger !py-2 !px-3 shrink-0"
+      className="btn-danger py-2! px-3! shrink-0"
     >
       <Trash2 className="w-3.5 h-3.5" />
     </button>
